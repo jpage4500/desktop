@@ -81,8 +81,9 @@ async fn ask(
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         app.1.push(asked.body);
-        if !app.0.is_empty() {
-            let _ = asked.answer.send(Ok(app.0.remove(0)));
+        match app.0.is_empty() {
+            true => drop(asked.answer),
+            false => drop(asked.answer.send(Ok(app.0.remove(0)))),
         }
     }
     answer(tokio::time::timeout(SEND_WAIT, answered).await)
