@@ -1657,7 +1657,8 @@ fn a_move_leaves_the_open_label() {
     assert_eq!(there(&fake, "filed"), ["work"]);
     assert_eq!(listed(&nimbra, cx), ["in", "filed", "last"]);
 
-    fake.refused_threads.lock().unwrap().push("filed".into());
+    // The server does not know it any more, so it refuses the folder.
+    fake.threads.lock().unwrap().retain(|t| t.id != "filed");
     run(&nimbra, &["filed"], &to_bills, cx);
     assert_eq!(listed(&nimbra, cx), ["in", "filed", "last"]);
     assert_eq!(here(&nimbra, "filed", cx).0, ["work"]);

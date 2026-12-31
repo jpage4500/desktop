@@ -756,7 +756,7 @@ fn move_to_inbox_out_of_a_label_takes_the_label_off_and_undo_puts_it_back() {
 /// Two folders, Work (`Label_9`) and Old (`Label_8`), and a tag. In Work: t1 and t2, alone.
 fn two_folders() -> std::sync::Arc<Fake> {
     let fake = Fake::new("me@example.com");
-    fake.add(Fake::thread("t1", &["Label_9", "UNREAD"], 2_000));
+    fake.add(Fake::thread("t1", &["Label_9"], 2_000));
     fake.add(Fake::thread("t2", &["Label_9"], 1_000));
     let tag = mail::Label {
         proton: Some(mail::Proton::Labels),
@@ -866,10 +866,11 @@ fn a_refused_move_is_back_in_the_open_folder() {
     let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
     open_label_named(&nimbra, cx, "Label_9");
     nimbra.update(cx, |n, _| n.selected = 0);
-    fake.refused_threads.lock().unwrap().push("t1".into());
+    // The server does not know it any more, so it refuses the folder.
+    fake.threads.lock().unwrap().retain(|t| t.id != "t1");
     move_into(&nimbra, cx, "Label_8");
     assert_eq!(rows(&nimbra, cx), ["t1", "t2"]);
-    assert_eq!(on_row(&nimbra, cx, "t1"), ["Label_9", "UNREAD"]);
+    assert_eq!(on_row(&nimbra, cx, "t1"), ["Label_9"]);
 }
 
 /// One with a message in the other folder already: Undo puts all of it back in the open one
