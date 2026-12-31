@@ -484,6 +484,13 @@ fn a_draft_refused_while_another_message_is_open_is_kept_and_opens_again() {
         assert_eq!(composer.subject.read(cx).text(), "Lunch");
         assert!(composer.error.is_some(), "says why");
     });
+    // The notice that said so goes first, with an Escape of its own.
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.notice.is_none(), "the notice is gone");
+        assert!(n.compose.is_some(), "the message stays");
+    });
     // The server takes drafts again: saved once it is edited.
     fake.refuses_saving.store(false, SeqCst);
     cx.simulate_keystrokes("end");
