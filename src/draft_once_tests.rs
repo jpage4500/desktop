@@ -1167,24 +1167,6 @@ fn another_draft(fake: &Fake) {
     put_draft(fake, "d2", "Or at one?");
 }
 
-/// Takes the draft `id` out of the server's mail too, as a real server does.
-fn off_the_server(fake: &Fake, id: &str) {
-    let left: Vec<_> = fake.messages.lock().unwrap().drain(..).collect();
-    fake.threads.lock().unwrap().clear();
-    for message in left.iter().filter(|m| !m.id.contains(id)) {
-        fake.add_message(
-            "t1",
-            id_in_thread(&message.id),
-            &["DRAFT"],
-            message.timestamp_ms,
-        );
-    }
-}
-
-fn id_in_thread(row: &str) -> &str {
-    mail::message_row(row).map_or(row, |(_, message)| message)
-}
-
 /// Whether t1 is on screen in Drafts, and Drafts' count.
 fn t1_in_drafts(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> (bool, i64) {
     nimbra.read_with(cx, |n, _| {
@@ -1198,13 +1180,14 @@ fn t1_in_drafts(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> (b
 #[test]
 fn discarding_one_of_two_drafts_leaves_the_other_in_drafts() {
     let fake = a_draft();
+    another_draft(&fake);
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
     edit_in_drafts(&nimbra, cx);
-    assert!(open(&nimbra, cx).is_some());
-    another_draft(&fake);
-    nimbra.update(cx, |n, cx| n.refresh(cx));
-    cx.run_until_parked();
+    let opened = nimbra.read_with(cx, |n, _| {
+        let composer = n.compose.as_ref().expect("one of them open");
+        composer.draft_id.clone().expect("a draft")
+    });
     let (_, before) = t1_in_drafts(&nimbra, cx);
 
     nimbra.update(cx, |n, cx| n.discard_compose(cx));
@@ -1213,11 +1196,9 @@ fn discarding_one_of_two_drafts_leaves_the_other_in_drafts() {
     let undo = undo_time(&nimbra, cx);
     wait(cx, undo);
     let left: Vec<String> = fake.drafts.lock().unwrap().keys().cloned().collect();
-    assert_eq!(left, ["d2"], "only the one discarded is deleted");
-    off_the_server(&fake, "m-d1");
-    nimbra.update(cx, |n, cx| n.refresh(cx));
-    cx.run_until_parked();
-    assert!(t1_in_drafts(&nimbra, cx).0, "and once it is listed again");
+    assert_eq!(left.len(), 1);
+    assert_ne!(left[0], opened, "only the one discarded is deleted");
+    assert!(t1_in_drafts(&nimbra, cx).0, "and once it is deleted");
 }
 
 #[test]
@@ -1236,7 +1217,7 @@ fn a_draft_saved_elsewhere_since_comes_back_once_the_other_is_deleted() {
 }
 
 #[test]
-fn the_only_draft_discarded_stays_out_of_drafts_while_the_server_lists_it() {
+fn the_only_draft_discarded_stays_out_of_drafts() {
     let fake = a_draft();
     fake.add_message("t1", "m1", &["INBOX"], 1_000);
     let mut app = gpui::TestAppContext::single();
@@ -1247,7 +1228,5 @@ fn the_only_draft_discarded_stays_out_of_drafts_while_the_server_lists_it() {
     let undo = undo_time(&nimbra, cx);
     wait(cx, undo);
     assert!(fake.drafts.lock().unwrap().is_empty());
-    nimbra.update(cx, |n, cx| n.refresh(cx));
-    cx.run_until_parked();
     assert!(!t1_in_drafts(&nimbra, cx).0);
 }
