@@ -236,3 +236,19 @@ fn an_icon_opens_its_mailbox_and_its_menu() {
     cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::none());
     assert!(nimbra.read_with(cx, |n, _| n.menu_open()));
 }
+
+#[test]
+fn reply_later_is_an_icon_too() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app, 1280.);
+    nimbra.update(cx, |n, cx| n.set_rail(true, cx));
+    settle(&nimbra, cx);
+    assert!(cx.debug_bounds("sidebar-reply-later").is_none());
+    cx.simulate_keystrokes("j shift-r");
+    settle(&nimbra, cx);
+    let row = cx.debug_bounds("sidebar-reply-later").expect("its icon");
+    assert!(row.left() >= px(0.) && row.right() <= crate::ui::to_screen(RAIL_W));
+    cx.simulate_click(row.center(), Modifiers::none());
+    assert!(nimbra.read_with(cx, |n, _| n.later_shown()));
+    assert!(shown(&nimbra, cx).0, "still its icons");
+}

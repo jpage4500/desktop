@@ -83,6 +83,7 @@ pub(super) struct PaletteRow {
 const COMMANDS: &[(&str, &str, bool)] = &[
     ("mark-done", "done", true),
     ("snooze", "clock", true),
+    ("reply-later", "reply", true),
     ("move-to", "folder-input", true),
     ("label", "tag", true),
     ("reply", "reply", true),
@@ -457,7 +458,12 @@ impl Nimbra {
                 !(self.in_drafts()
                     && matches!(
                         *id,
-                        "mark-done" | "snooze" | "mark-unread" | "report-spam" | "unread-only"
+                        "mark-done"
+                            | "snooze"
+                            | "reply-later"
+                            | "mark-unread"
+                            | "report-spam"
+                            | "unread-only"
                     ))
             })
             // Only with someone or a subject to go by.
@@ -634,6 +640,9 @@ impl Nimbra {
                         continue;
                     };
                     ("funnel", mailbox.name, String::new())
+                }
+                SidebarRow::ReplyLater => {
+                    ("reply", t!("reply-later-title").to_string(), String::new())
                 }
                 SidebarRow::Account(id) => (
                     "users",
